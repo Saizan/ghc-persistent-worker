@@ -42,6 +42,7 @@ import Internal.DynFlags (
   parseFlags,
   setupPath,
   )
+import Internal.Compat.GHC914 (hscSetModuleGraph)
 import Internal.Env (withDebugLog)
 import Internal.Error (handleExceptions)
 import Internal.Log (logDebugD)
@@ -217,7 +218,7 @@ withGhcMakeModule interp target = do
               | otherwise = hsc_env0
 
         hsc_env1 <- processArg hsc_env (loadHomeUnit env.log env.state dflags0 (moduleUnitId target.mod)) env.args.homeUnit
-        hsc_env2 <- liftIO $ withMVar env.state \ state -> pure hsc_env1 {hsc_mod_graph = state.make.moduleGraph}
+        hsc_env2 <- liftIO $ withMVar env.state \ state -> pure (hscSetModuleGraph state.make.moduleGraph hsc_env1)
         let hsc_env3 = hscSetActiveUnitId (moduleUnitId target.mod) (hsc_env2)
         processArg hsc_env3 (loadCachedDeps env.log interp) env.args.cachedDeps
       initializeSessionPlugins
