@@ -33,6 +33,8 @@
     };
     ghc = projectPackages.ghc;
     inherit (workerPackages) ghc-worker ghc-proxy buck-proxy;
+  } // lib.optionalAttrs (workerPackages ? haskell-debugger) {
+    hdb = workerPackages.haskell-debugger;
   };
 
 in {

@@ -35,6 +35,10 @@
           "grapesy"
           "process"
           "text"
+          "haskell-debugger"
+          "haskell-debugger:dap-server"
+          "co-log-core"
+          "optparse-applicative"
         ];
       };
 
@@ -111,6 +115,7 @@
           "grapesy"
           "process"
           "text"
+          "optparse-applicative"
         ];
       };
       executables.buck-proxy = {

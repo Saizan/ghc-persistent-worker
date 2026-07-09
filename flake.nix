@@ -13,6 +13,10 @@
       inputs.nixpkgs.url = "github:nixos/nixpkgs/9807714d6944a957c2e036f84b0ff8caf9930bc0";
     };
     nix.url = "github:nixos/nix/2.34.2";
+    haskell-debugger = {
+      url = "github:well-typed/haskell-debugger";
+      flake = false;
+    };
   };
 
   outputs = inputs@{hix, ...}: hix [({config, lib, util, ...}: {

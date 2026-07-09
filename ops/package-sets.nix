@@ -1,4 +1,4 @@
-{ghc-debug, ...}:
+{ghc-debug, haskell-debugger, ...}:
 {config, lib, build, ...}: let
 
   sharedExeOverrides = {modify, hsLibC, ...}: {
@@ -167,12 +167,14 @@ in {
 
   package-sets.ghc914 = {
     compiler = "ghc914";
-    overrides = api@{hackage, force, notest, ...}: let
+    overrides = api@{hackage, force, notest, nodoc, source, buildInputs, self, modify, hsLibC, ...}: let
 
       github = mkGithub api;
 
     in {
       base64 = force;
+      hie-bios = notest (hackage "0.20.0" "00psdzbdlka76jarig7v07h3717l4hlgj4p9xrww9l42k9sqvf9f");
+      dap = hackage "0.6.0.0" "08yk2f0vaxyhh8kc7waarx41v7ynrv3xccydyn91wb8bzj7amjam";
       lens-family = force;
       lens-family-core = force;
       proto-lens = force;
@@ -186,7 +188,9 @@ in {
         path = "proto-lens-setup";
         hash = "sha256-st+j4vK4N00xHB//b62/HPLRBUw/PRGL8bP8WECMU5U=";
       };
-
+      uuid = force;
+      haskell-debugger = modify (hsLibC.appendConfigureFlags ["--enable-executable-dynamic"]) (nodoc (force (source.sub haskell-debugger "")));
+      haskell-debugger-view = nodoc (force (source.sub haskell-debugger "haskell-debugger-view"));
     };
   };
 
