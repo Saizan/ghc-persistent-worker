@@ -1,10 +1,11 @@
 {-# LANGUAGE ApplicativeDo #-}
+{-# LANGUAGE ViewPatterns #-}
 
 module GhcWorker.Run where
 
 import BuckWorkerProto (Instrument, Worker)
 import Common.Grpc (GrpcHandler (..), fromGrpcHandler)
-import Control.Concurrent (MVar, newChan, newMVar)
+import Control.Concurrent (MVar, newChan, newMVar, forkIO)
 import Control.Concurrent.Chan (Chan)
 import Data.Functor (void)
 import GhcWorker.GhcHandler (ghcHandler)
@@ -28,7 +29,7 @@ import Options.Applicative (
   progDesc,
   strOption,
   switch,
-  (<**>),
+  (<**>), value,
   )
 import Types.GhcHandler (WorkerMode (..))
 import Types.Grpc (CommandEnv, RequestArgs)
@@ -37,6 +38,9 @@ import Types.Log (TraceId (..))
 import Types.Orchestration (ServerSocketPath (..), serverSocketFromPath)
 import Types.State (WorkerState (..))
 import Types.State.Oneshot (OneshotCacheFeatures (..))
+import GhcWorker.HDB (runHDBDAPServer)
+
+
 
 -- | Global options for the worker, passed when the process is started, in contrast to request options stored in
 -- 'BuckArgs'.
@@ -48,7 +52,9 @@ data CliOptions =
     -- | If this is given, the app should start a GHC server synchronously, listening on the given path.
     serve :: ServerSocketPath,
 
-    instrument :: FeatureInstrument
+    instrument :: FeatureInstrument,
+
+    hdbPath :: FilePath
   }
   deriving stock (Eq, Show)
 
@@ -56,6 +62,7 @@ cliOptionsParser :: Parser CliOptions
 cliOptionsParser = do
   serve <- serverSocketFromPath <$> strOption (long "serve" <> metavar "SOCKET" <> help "Socket path for the GHC server")
   instrument <- FeatureInstrument <$> switch (long "instrument" <> help "Enable instrumentation")
+  hdbPath <- strOption (long "hdb-path" <> metavar "PATH" <> help "Path to hdb executable (defaults to 'hdb')" <> value "hdb")
   pure CliOptions {workerMode = WorkerMakeMode, ..}
 
 cliOptionsParserInfo :: ParserInfo CliOptions
@@ -92,7 +99,7 @@ createGhcMethods state workerMode instrument status traceId instrChan =
 
 -- | Main function for running the default persistent worker using the provided server socket path and CLI options.
 runWorker :: CliOptions -> IO ()
-runWorker CliOptions {workerMode, serve, instrument} = do
+runWorker CliOptions {workerMode, serve, instrument, hdbPath} = do
   state <- newStateWith OneshotCacheFeatures {
     loader = False,
     enable = True,
@@ -106,6 +113,7 @@ runWorker CliOptions {workerMode, serve, instrument} = do
       createInstrumentation = createInstrumentMethods state,
       createGhc = createGhcMethods state workerMode instrument status traceId
     }
+  _thId <- forkIO $ runHDBDAPServer state traceId hdbPath
   runCentralGhcSpawned methods instrument serve
   where
     traceId = if null serve.traceId then Nothing else Just (TraceId serve.traceId)

@@ -174,6 +174,15 @@ withCacheMake logger stateVar prog = do
         make <- Make.storeState logger hsc_env state.make
         pure state {make}
 
+loadMakeState ::
+  MVar WorkerState ->
+  Ghc ()
+loadMakeState stateVar = do
+  modifySessionM $ \hsc_env -> do
+    liftIO $ readMVar stateVar >>= \ state -> do
+      pure $ Make.loadState hsc_env state.make
+
+
 dumpState ::
   Logger ->
   MVar WorkerState ->
