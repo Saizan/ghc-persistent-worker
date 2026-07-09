@@ -32,13 +32,13 @@ import GHC.Unit (Definite (..), GenUnit (..), UnitId)
 import GHC.Unit.Env (UnitEnv (..))
 import GHC.Unit.Home.ModInfo (HomeModInfo (..), HomeModLinkable (..))
 import GHC.Unit.Module.ModDetails (ModDetails (..))
-import GHC.Unit.Module.ModIface (IfaceTopEnv (..), set_mi_extra_decls, set_mi_top_env)
+import GHC.Unit.Module.ModIface (IfaceTopEnv (..), set_mi_top_env)
 import GHC.Unit.Module.WholeCoreBindings (WholeCoreBindings (..))
 import GHC.Utils.Misc (modificationTimeIfExists)
 import GHC.Utils.Outputable (ppr, ($+$))
 import GHC.Utils.Panic (throwGhcExceptionIO, tryMost)
 import Internal.Cache.Metadata (loadCachedUnit, loadCachedUnits, readParseGHCArgs)
-import Internal.Compat.GHC914 (setExtraDecls)
+import Internal.Compat.GHC914 (setExtraDecls, setTopEnv)
 import Internal.Log (logTimed)
 import Internal.UnitEnv (addHomeModInfoToHpt, lookupHpt, unitEnv_member)
 import Prelude hiding (log)
@@ -62,6 +62,7 @@ import GHC.Unit.Module.ModIface (mi_foreign)
 #if MIN_VERSION_GLASGOW_HASKELL(9,14,0,0)
 
 import GHC.Unit.Module.ModIface (mi_sc_extra_decls, mi_sc_foreign)
+import GHC.Types.Avail (sortAvails)
 
 #endif
 
@@ -178,13 +179,17 @@ loadCachedDep log interp name hsc_env ifaceFile = do
           -- expression in the interpreter session.
           | wanted_mod == actual_mod && interp == Interpreted ->
               let es = mi_exports iface
+#if MIN_VERSION_GLASGOW_HASKELL(9,14,0,0)
+                  exports = sortAvails es
+#else
                   convert (Avail n) = Just (nameOccName n, [GRE {gre_name = n, gre_par = NoParent, gre_lcl = True, gre_imp = emptyBag, gre_info = ()}])
                   convert (AvailTC _ _) = Nothing
 
                   exports = mkOccEnv (mapMaybe convert es)
+#endif
                   imports = []
                   rdrs = IfaceTopEnv exports imports
-               in return (Succeeded (set_mi_top_env (Just rdrs) iface))
+               in return (Succeeded (setTopEnv rdrs iface))
           | wanted_mod == actual_mod && interp == Compiled -> return (Succeeded iface)
           | otherwise     -> return (Failed err)
           where

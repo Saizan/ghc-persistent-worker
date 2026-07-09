@@ -12,7 +12,7 @@ import GHC.Unit.Module.Graph (NodeKey)
 import Data.Functor ((<&>))
 import GHC.Unit.Env (UnitEnv (..))
 import GHC.Unit.Module.Graph (ModuleNodeEdge, edgeTargetKey, mkNormalEdge)
-import GHC.Unit.Module.ModIface (IfaceSimplifiedCore (..), set_mi_simplified_core)
+import GHC.Unit.Module.ModIface (IfaceSimplifiedCore (..), set_mi_simplified_core, set_mi_top_env, IfaceTopEnv)
 import GHC.Unit.Module.WholeCoreBindings (emptyIfaceForeign)
 
 hscModuleGraph :: HscEnv -> ModuleGraph
@@ -35,9 +35,12 @@ setExtraDecls new =
   set_mi_simplified_core $ new <&> \ mi_sc_extra_decls ->
     IfaceSimplifiedCore {mi_sc_foreign = emptyIfaceForeign, ..}
 
+setTopEnv :: IfaceTopEnv -> ModIface -> ModIface
+setTopEnv = set_mi_top_env
+
 #else
 
-import GHC.Unit.Module.ModIface (set_mi_extra_decls)
+import GHC.Unit.Module.ModIface (IfaceTopEnv, set_mi_extra_decls, set_mi_top_env)
 
 hscModuleGraph :: HscEnv -> ModuleGraph
 hscModuleGraph hsc_env = hsc_env.hsc_mod_graph
@@ -57,4 +60,6 @@ textualImports = id
 setExtraDecls :: Maybe [IfaceBindingX IfaceMaybeRhs IfaceTopBndrInfo] -> ModIface -> ModIface
 setExtraDecls = set_mi_extra_decls
 
+setTopEnv :: IfaceTopEnv -> ModIface -> ModIface
+setTopEnv x = set_mi_top_env (Just x)
 #endif
