@@ -1,11 +1,12 @@
 {-# LANGUAGE ApplicativeDo #-}
+{-# LANGUAGE ViewPatterns #-}
 
 module GhcWorker.Run where
 
 import BuckWorkerProto (Instrument, Worker)
 import Common.Grpc (GrpcHandler (..), fromGrpcHandler)
 import Control.Applicative (many, (<|>))
-import Control.Concurrent (MVar, newChan, newMVar)
+import Control.Concurrent (MVar, newChan, newMVar, forkIO)
 import Control.Concurrent.Chan (Chan)
 import Data.Functor (void)
 import GhcWorker.GhcHandler (ghcHandler)
@@ -31,6 +32,7 @@ import Options.Applicative (
   progDesc,
   strOption,
   (<**>),
+  value,
   )
 import System.OsPath.Extra (toOsPath)
 import Types.FeatureFlags (FeatureFlag (..), FeatureFlags (..), defaultFeatureFlags)
@@ -39,6 +41,9 @@ import Types.Instrument (Event)
 import Types.Log (TraceId (..))
 import Types.Orchestration (ServerSocketPath (..), serverSocketFromPath)
 import Types.State (WorkerState (..))
+import GhcWorker.HDB (runHDBDAPServer)
+
+
 
 -- | Global options for the worker, passed when the process is started, in contrast to request options stored in
 -- 'BuckArgs'.
@@ -48,7 +53,10 @@ data CliOptions =
     serve :: ServerSocketPath,
 
     -- | Runtime feature flags.
-    features :: FeatureFlags
+    features :: FeatureFlags,
+
+    -- | Path to hdb executable, used as external interpreter for debugger.
+    hdbPath :: FilePath
   }
   deriving stock (Eq, Show)
 
@@ -83,6 +91,7 @@ cliOptionsParser :: Parser CliOptions
 cliOptionsParser = do
   serve <- serverSocketFromPath . toOsPath <$> strOption (long "serve" <> metavar "SOCKET" <> help "Socket path for the GHC server")
   features <- featureFlagsParser
+  hdbPath <- strOption (long "hdb-path" <> metavar "PATH" <> help "Path to hdb executable (defaults to 'hdb')" <> value "hdb")
   pure CliOptions {..}
 
 cliOptionsParserInfo :: ParserInfo CliOptions
@@ -118,7 +127,7 @@ createGhcMethods state features status traceId instrChan =
 
 -- | Main function for running the default persistent worker using the provided server socket path and CLI options.
 runWorker :: CliOptions -> IO ()
-runWorker CliOptions {serve, features} = do
+runWorker CliOptions {serve, features, hdbPath} = do
   state <- newState
   status <- newMVar WorkerStatus {active = 0}
   let
@@ -126,6 +135,7 @@ runWorker CliOptions {serve, features} = do
       createInstrumentation = createInstrumentMethods state,
       createGhc = createGhcMethods state features status traceId
     }
+  _thId <- forkIO $ runHDBDAPServer state traceId hdbPath
   runCentralGhcSpawned methods features serve
   where
     traceId = if null serve.traceId then Nothing else Just (TraceId serve.traceId)

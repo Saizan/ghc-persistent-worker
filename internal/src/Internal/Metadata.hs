@@ -83,7 +83,8 @@ prepareMetadataSession env dflags = do
   modifySession \ hsc_env -> loadState hsc_env state.make
   unit <- addHomeUnit dflags
   setActiveUnit unit
-  unless env.args.isBinary storeNewUnit
+  -- unless env.args.isBinary storeNewUnit
+  storeNewUnit
   pure unit
   where
     setActiveUnit unit = modifySession (hscUpdateLoggerFlags . hscSetActiveUnitId unit)
@@ -160,7 +161,7 @@ computeMetadata env = do
         liftIO $ env.log.setTarget target
         module_graph <- writeMetadata env.args env.log (fst <$> srcs)
         liftIO do
-          unless env.args.isBinary $
+          unless (env.args.isBinary && False) $
             updateMakeStateVar env.state (storeModuleGraph module_graph)
           for_ dflags.stubDir \ stubdir -> do
             env.log.debug ("Creating stubdir: " ++ stubdir)

@@ -1,4 +1,4 @@
-cabal-version: 2.2
+cabal-version: 3.0
 name: ghc-worker
 version: 0.1
 synopsis: GHC persistent worker through gRPC connection
@@ -57,7 +57,11 @@ library
     GhcWorker.Instrumentation
     GhcWorker.Orchestration
     GhcWorker.Run
+    GhcWorker.HDB
   build-depends:
+    haskell-debugger,
+    haskell-debugger:dap-server,
+    co-log-core,
     async,
     binary,
     buck-worker-grpc,
