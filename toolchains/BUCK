@@ -52,6 +52,15 @@ nix_build(
     env = config_env,
 )
 
+nix_build(
+    name = "hdb",
+    binary = "hdb",
+    attr = "hdb",
+    flake = "root//:nix_overlays",
+    env = config_env,
+    visibility = ["PUBLIC"],
+)
+
 nix_haskell_toolchain(
     name = "haskell",
     compiler_flags = [
@@ -74,7 +83,9 @@ persistent_worker(
     # worker = ":impure_ghc_worker",
     # worker_proxy = ":impure_buck_proxy",
     # worker_args = ["--instrument"],
-    proxy_args = [],
+    #proxy_args = [],
+    proxy_args = ["--remain"],
+    worker_args = ["--hdb-path", "$(exe :hdb)"],
 )
 
 ghc_proxy(
