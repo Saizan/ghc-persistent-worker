@@ -2,7 +2,7 @@
 
 module Internal.State where
 
-import Control.Concurrent.MVar (MVar, modifyMVar, modifyMVar_, newMVar, withMVar)
+import Control.Concurrent.MVar (MVar, modifyMVar, modifyMVar_, newMVar, withMVar, readMVar)
 import Control.Monad.IO.Class (liftIO)
 import Data.Foldable (traverse_)
 import Data.Map.Strict qualified as M
@@ -74,6 +74,15 @@ withState logger stateVar setup prog = do
       liftIO $ modifyMVar_ stateVar \ state -> do
         make <- Make.storeState logger hsc_env state.make
         pure state {make}
+
+loadMakeState ::
+  MVar WorkerState ->
+  Ghc ()
+loadMakeState stateVar = do
+  modifySessionM $ \hsc_env -> do
+    liftIO $ readMVar stateVar >>= \ state -> do
+      pure $ Make.loadState hsc_env state.make
+
 
 dumpState ::
   Logger ->

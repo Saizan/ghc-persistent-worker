@@ -1,4 +1,4 @@
-cabal-version: 2.2
+cabal-version: 3.0
 name: ghc-worker
 version: 0.1
 synopsis: GHC persistent worker through gRPC connection
@@ -46,18 +46,13 @@ common all
   if (flag(mwb))
       cpp-options: -DMWB -DDOWNSWEEP_CACHE -DUNIT_INDEX
 
-library
+common libs
   import: all
   ghc-options: -O2
-  hs-source-dirs: lib
-  exposed-modules:
-    GhcWorker.CompileResult
-    GhcWorker.GhcHandler
-    GhcWorker.Grpc
-    GhcWorker.Instrumentation
-    GhcWorker.Orchestration
-    GhcWorker.Run
   build-depends:
+    haskell-debugger,
+    haskell-debugger:dap-server,
+    co-log-core,
     async,
     binary,
     buck-worker-grpc,
@@ -85,6 +80,28 @@ library
 
   if (flag(debug))
       cpp-options: -D__DEBUG__
+
+library
+  import: libs
+  hs-source-dirs: lib
+  exposed-modules:
+    GhcWorker.CompileResult
+    GhcWorker.GhcHandler
+    GhcWorker.Grpc
+    GhcWorker.Instrumentation
+    GhcWorker.Orchestration
+    GhcWorker.Run
+
+library hdb-server
+  import: libs
+  visibility: public
+  hs-source-dirs: hdb
+  exposed-modules:
+    GhcWorker.HDB
+  build-depends:
+    haskell-debugger,
+    haskell-debugger:dap-server,
+    co-log-core,
 
 executable ghc-worker
   import: all

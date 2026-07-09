@@ -1,4 +1,4 @@
-cabal-version: 2.2
+cabal-version: 3.0
 name: ghc-server
 version: 0.1
 synopsis: Standalone GHC build server and client
@@ -110,6 +110,25 @@ executable ghc-client
   ghc-options: -O2 -threaded "-with-rtsopts=-K512M -I5 -A128M -T -N"
   build-depends:
     ghc-server
+
+-- Not declared in ops/packages.nix, so the nix builds do not require haskell-debugger.
+executable ghc-server-hdb
+  import: all
+  main-is: Main.hs
+  hs-source-dirs: app/ghc-server-hdb
+  ghc-options: -O2 -threaded "-with-rtsopts=-K512M -I5 -A128M -T -N"
+  build-depends:
+    ghc-server,
+    ghc-worker,
+    ghc-worker:hdb-server,
+    optparse-applicative,
+    haskell-debugger:dap-server,
+    filepath,
+    containers,
+    process,
+    haskell-debugger,
+    co-log-core,
+    text,
 
 executable gen-project
   import: all
