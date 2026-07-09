@@ -38,6 +38,9 @@
           "os-string"
           "process"
           "text"
+          "haskell-debugger"
+          "haskell-debugger:dap-server"
+          "co-log-core"
         ];
       };
 
