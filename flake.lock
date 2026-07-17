@@ -107,11 +107,11 @@
     "haskell-debugger": {
       "flake": false,
       "locked": {
-        "lastModified": 1783586860,
-        "narHash": "sha256-edoCeIWymElXhdlb5R55G9XXaX1CIo0sqxYPgUQVIM4=",
+        "lastModified": 1784211700,
+        "narHash": "sha256-osOpnE7dBxCCpKE5jhCUOO+KQztm88gr6I7vFKjonZ4=",
         "owner": "well-typed",
         "repo": "haskell-debugger",
-        "rev": "0ee74aff6df2ebbf56dbe91685ce4b5e434da9bb",
+        "rev": "6d319957d5837f88ec280b7afd6eb69b82c8f950",
         "type": "github"
       },
       "original": {
