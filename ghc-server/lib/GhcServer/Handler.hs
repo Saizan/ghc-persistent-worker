@@ -2,9 +2,10 @@
 module GhcServer.Handler where
 
 import Common.Grpc (GrpcHandler (..), fromGrpcHandler)
+import Control.Concurrent.MVar (MVar)
 import qualified Data.Map.Strict as Map
 import GHC (moduleNameString)
-import GhcServer.Build (BuildResult (..), awaitBuild, newBuild, newBuildState, scheduleBatch)
+import GhcServer.Build (BuildResult (..), awaitBuild, newBuild, scheduleBatch)
 import GhcServer.Cabal (discoverCabalProject)
 import GhcServer.Data.BuildEnv (BuildEnv (..))
 import GhcServer.Data.BuildEvent (newBuildEvents)
@@ -22,6 +23,7 @@ import Proto.Worker (Worker)
 import System.OsPath ((</>))
 import Types.Args (Args (..), emptyArgs)
 import Types.Grpc (RequestArgs (..))
+import Types.State (WorkerState)
 
 -- | Parsed schedule command with optional flags.
 data ScheduleCommand =
@@ -119,8 +121,10 @@ formatResult result
 --
 -- Starts the scheduler at boot. Each gRPC request submits a batch and awaits completion.
 -- The scheduler persists across requests, accumulating 'WorkerState' and skipping previously completed tasks.
-serverHandler :: ServerConfig -> IO GrpcHandler
-serverHandler config = do
+--
+-- The 'WorkerState' is created by the caller so that other components (e.g. a debugger) can share it.
+serverHandler :: ServerConfig -> MVar WorkerState -> IO GrpcHandler
+serverHandler config stateVar = do
   let
     outputDir = config.projectRoot </> outputDirName
     tmpDir = config.projectRoot </> tmpDirName
@@ -128,7 +132,6 @@ serverHandler config = do
   project <- if config.cabal
     then discoverCabalProject log config.projectRoot outputDir tmpDir
     else discoverProject config.projectRoot outputDir tmpDir
-  stateVar <- newBuildState
   events <- newBuildEvents
   let
     env = BuildEnv {
@@ -159,5 +162,5 @@ serverHandler config = do
           pure (["Scheduled."], 0)
 
 -- | Create the gRPC 'Methods' for the server.
-serverMethods :: ServerConfig -> IO (Methods IO (ProtobufMethodsOf Worker))
-serverMethods config = fromGrpcHandler <$> serverHandler config
+serverMethods :: ServerConfig -> MVar WorkerState -> IO (Methods IO (ProtobufMethodsOf Worker))
+serverMethods config stateVar = fromGrpcHandler <$> serverHandler config stateVar

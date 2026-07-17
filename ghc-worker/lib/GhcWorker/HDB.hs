@@ -40,12 +40,12 @@ import GHC.Debugger.Utils (showSDocUnsafe, ppr)
 import GHC.Debugger.Utils qualified as Utils
 import GHC.Runtime.Debugger.Breakpoints (makeModuleLineMap)
 
-runHDBDAPServer :: MVar WorkerState -> Maybe TraceId -> FilePath -> IO ()
-runHDBDAPServer state _traceId hdbPath0 = do
+runHDBDAPServer :: MVar WorkerState -> Maybe TraceId -> FilePath -> Int -> IO ()
+runHDBDAPServer state _traceId hdbPath0 port = do
   hdbPath <- makeAbsolute hdbPath0
   cwd <- getCurrentDirectory
   putStrLn $ "HDBDAP" ++ show (cwd,hdbPath)
-  dapServerConfig <- getConfig 12345
+  dapServerConfig <- getConfig port
   let
     conf = DAPServerConf
       { hdbProgram = hdbPath

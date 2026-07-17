@@ -4,8 +4,10 @@ module GhcServer.Run where
 
 import Common.Grpc (fromGrpcHandler, runGrpcServer)
 import Control.Applicative (many, (<|>))
+import Control.Concurrent.MVar (MVar)
 import Control.Monad.Trans.Class (lift)
 import Control.Monad.Trans.Except (runExceptT)
+import GhcServer.Build (newBuildState)
 import GhcServer.Data.Config (ServerConfig (..))
 import GhcServer.Handler (serverHandler)
 import GhcServer.Path (socketDirName, socketPath)
@@ -37,6 +39,7 @@ import System.IO (BufferMode (..), hPutStrLn, hSetBuffering, stderr, stdout)
 import System.OsPath (encodeUtf, (</>))
 import System.OsPath.Extra (fromOsPath)
 import Types.FeatureFlags (FeatureFlag (..), FeatureFlags (..), defaultFeatureFlags)
+import Types.State (WorkerState)
 
 -- | Parser for runtime feature flags.
 featureFlagsParser :: Parser FeatureFlags
@@ -83,21 +86,28 @@ serverParserInfo =
   info (serverConfigParser <**> helper)
     (fullDesc <> progDesc "Standalone GHC build server" <> header "ghc-server - worker without Buck")
 
+-- | Start the gRPC server on a Unix socket, using an externally created 'WorkerState'
+-- so that other components (e.g. a debugger) can share it.
+runServerWith :: ServerConfig -> MVar WorkerState -> IO ()
+runServerWith config stateVar =
+  runExceptT server >>= \case
+    Left err -> die err
+    Right () -> pure ()
+  where
+    server = do
+      let socket = socketPath config.projectRoot
+      lift do
+        createDirectoryIfMissing True (config.projectRoot </> socketDirName)
+        hPutStrLn stderr ("Starting ghc-server on " ++ fromOsPath socket)
+        handler <- serverHandler config stateVar
+        let methods = fromGrpcHandler handler
+        runGrpcServer socket methods
+
 -- | Run the server: parse CLI args, start the gRPC server on a Unix socket.
 runServer :: IO ()
 runServer = do
   hSetBuffering stdout LineBuffering
   hSetBuffering stderr LineBuffering
   config <- execParser serverParserInfo
-  runExceptT (server config) >>= \case
-    Left err -> die err
-    Right () -> pure ()
-  where
-    server config = do
-      let socket = socketPath config.projectRoot
-      lift do
-        createDirectoryIfMissing True (config.projectRoot </> socketDirName)
-        hPutStrLn stderr ("Starting ghc-server on " ++ fromOsPath socket)
-        handler <- serverHandler config
-        let methods = fromGrpcHandler handler
-        runGrpcServer socket methods
+  stateVar <- newBuildState
+  runServerWith config stateVar
