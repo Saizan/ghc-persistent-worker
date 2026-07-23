@@ -1,5 +1,6 @@
 {-# LANGUAGE ApplicativeDo #-}
 {-# LANGUAGE ViewPatterns #-}
+{-# LANGUAGE CPP #-}
 
 module GhcWorker.HDB where
 
@@ -18,6 +19,21 @@ import qualified Data.Text as T
 import System.IO (stdout, hFlush)
 import Data.Functor.Contravariant
 import System.Directory (makeAbsolute, getCurrentDirectory)
+import GHC (DynFlags(..))
+import GHC.Plugins(hscSetFlags, HscEnv (..))
+import GHC.Utils.Logger (defaultLogActionWithHandles)
+import Colog.Core
+import Development.Debug.Adapter.Handles (handleLogger)
+import Development.Debug.Adapter.Server
+import Development.Debug.Adapter.Init (DAPServerConf(..))
+import Development.Debug.Session.Setup
+import GHC.Debugger.Utils (showSDocUnsafe)
+import qualified Data.Set as Set
+import GHC.Debugger.Session (exposeModGraphUnitsInInteractiveGhcDebuggerUnit)
+import GHC.Platform.Ways (Way (..))
+import qualified GHC.Driver.Monad as GHCS
+
+#if defined(DEBUG)
 import qualified GHC
 import Control.Monad.IO.Class (liftIO)
 import Control.Monad (forM_)
@@ -28,47 +44,19 @@ import GHC.Plugins (hsc_HUG, text, IsLine ((<+>)), HscEnv (hsc_dflags), hscActiv
 import qualified GHC.Unit.Home.Graph as HUG
 import GHC.Unit.Home.ModInfo
 import GHC.Linker.Types
-
-import GHC.Utils.Logger (defaultLogActionWithHandles)
-import Colog.Core
-import Development.Debug.Adapter.Handles (handleLogger)
-import Development.Debug.Adapter.Server
-import Development.Debug.Adapter.Init (DAPServerConf(..))
-import Development.Debug.Session.Setup
-
-import GHC.Debugger.Utils (showSDocUnsafe, ppr)
+import GHC.Debugger.Utils (ppr)
 import GHC.Debugger.Utils qualified as Utils
 import GHC.Runtime.Debugger.Breakpoints (makeModuleLineMap)
-import qualified Data.Set as Set
-import GHC.Debugger.Session (exposeModGraphUnitsInInteractiveGhcDebuggerUnit)
 import GHC.Unit.Env
 import qualified Data.Foldable as Foldable
 import GHC.Driver.DynFlags (ways, PackageDBFlag(..))
-import GHC.Platform.Ways (Way (..), hostIsDynamic)
+import GHC.Platform.Ways (hostIsDynamic)
 import GHC.Unit.Module.Graph
 import GHC.Unit.Home.PackageTable (hptCollectObjects)
 import GHC.Types.Unique.Map (nonDetKeysUniqMap)
 import qualified GHC.Data.Maybe as ME
 import GHC.Unit (toUnitId)
-import qualified GHC.Driver.Monad as GHCS
-
-instance Show UnitId where
-  show = Utils.showPprUnsafe . ppr
-
-deriving instance Show ModuleGraphNode
-deriving instance Show ModuleNodeEdge
-deriving instance Show ModuleNodeInfo
-instance Show ModSummary where
-  show = Utils.showPprUnsafe . ppr
-instance Show ModNodeKeyWithUid where
-  show = Utils.showPprUnsafe . ppr
-instance Show NodeKey where
-  show = Utils.showPprUnsafe . ppr
-instance Show InstantiatedUnit where
-  show u = Utils.showPprUnsafe $ ppr $ instUnitInstanceOf u
-
-deriving instance Show PackageDBFlag
-deriving instance Show PkgDbRef
+#endif
 
 runHDBDAPServer
   :: MVar WorkerState
@@ -116,7 +104,6 @@ runHDBDAPServer state ensureUnits _traceId hdbPath0 port = do
                 loadMakeState state
                 -- We need to override the default `main` unit, which likely doesn't exist.
                 exposeModGraphUnitsInInteractiveGhcDebuggerUnit
-                debug logger
               pure Nothing
     beLogger (contramap (fmap LogSetupMsg) -> logger) = do
       let
@@ -134,6 +121,9 @@ runHDBDAPServer state ensureUnits _traceId hdbPath0 port = do
           hFlush stdout
           pure []
       }
+
+
+#if defined(DEBUG)
     debug logger = do
         hug <- hsc_HUG <$> GHC.getSession
         let logg = (beLogger logger)
@@ -193,3 +183,23 @@ runHDBDAPServer state ensureUnits _traceId hdbPath0 port = do
           liftIO $ gpwLog.debug $ ("BREAKP" ++) $ show $ (isJust mi,isJust $ GHC.modInfoModBreaks =<< mi )
           liftIO $ gpwLog.debug $ ("GFLAGS" ++) $ show $ (nm,EnumSet.toList gf)
           liftIO $ gpwLog.debug $ ("Extensions" ++) $ show $ (nm,EnumSet.toList $ GHC.extensionFlags df, GHC.language df)
+
+
+instance Show UnitId where
+  show = Utils.showPprUnsafe . ppr
+
+deriving instance Show ModuleGraphNode
+deriving instance Show ModuleNodeEdge
+deriving instance Show ModuleNodeInfo
+instance Show ModSummary where
+  show = Utils.showPprUnsafe . ppr
+instance Show ModNodeKeyWithUid where
+  show = Utils.showPprUnsafe . ppr
+instance Show NodeKey where
+  show = Utils.showPprUnsafe . ppr
+instance Show InstantiatedUnit where
+  show u = Utils.showPprUnsafe $ ppr $ instUnitInstanceOf u
+
+deriving instance Show PackageDBFlag
+deriving instance Show PkgDbRef
+#endif
