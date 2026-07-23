@@ -70,8 +70,11 @@ instance Show InstantiatedUnit where
 deriving instance Show PackageDBFlag
 deriving instance Show PkgDbRef
 
-runHDBDAPServer :: MVar WorkerState -> Maybe TraceId -> FilePath -> Int -> IO ()
-runHDBDAPServer state _traceId hdbPath0 port = do
+runHDBDAPServer
+  :: MVar WorkerState
+  -> (LogAction IO (WithSeverity SessionSetupLog) -> DebugRunnerConf -> IO ())
+  -> Maybe TraceId -> FilePath -> Int -> IO ()
+runHDBDAPServer state ensureUnits _traceId hdbPath0 port = do
   hdbPath <- makeAbsolute hdbPath0
   cwd <- getCurrentDirectory
   putStrLn $ "HDBDAP" ++ show (cwd,hdbPath)
@@ -92,7 +95,11 @@ runHDBDAPServer state _traceId hdbPath0 port = do
     mkEnv logger = do
       args <- emptyArgs . Map.fromList <$> getEnvironment
       pure Env { log = beLogger logger, .. }
-    getDebugRunner logger DebugRunnerConf{drcProjectRoot,drcEntryFile = _,drcExtraGhcArgs} = do
+    getDebugRunner logger drc@DebugRunnerConf{drcProjectRoot,drcEntryFile = _,drcExtraGhcArgs} = do
+
+        -- Callback ensuring the necessary units are loaded.
+        ensureUnits logger drc
+
         let
           ghcI = GhcInvocation
               { gi_libdir = ""

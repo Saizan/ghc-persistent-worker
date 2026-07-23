@@ -135,7 +135,7 @@ runWorker CliOptions {serve, features, hdbPath} = do
       createInstrumentation = createInstrumentMethods state,
       createGhc = createGhcMethods state features status traceId
     }
-  _thId <- forkIO $ runHDBDAPServer state traceId hdbPath 12345
+  _thId <- forkIO $ runHDBDAPServer state (\ _ _ -> putStrLn "TBD:ensureUnits") traceId hdbPath 12345
   runCentralGhcSpawned methods features serve
   where
     traceId = if null serve.traceId then Nothing else Just (TraceId serve.traceId)

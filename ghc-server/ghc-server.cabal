@@ -1,4 +1,4 @@
-cabal-version: 2.2
+cabal-version: 3.0
 name: ghc-server
 version: 0.1
 synopsis: Standalone GHC build server and client
@@ -120,7 +120,14 @@ executable ghc-server-hdb
   build-depends:
     ghc-server,
     ghc-worker,
-    optparse-applicative
+    optparse-applicative,
+    haskell-debugger:dap-server,
+    filepath,
+    containers,
+    process,
+    haskell-debugger,
+    co-log-core,
+    text,
 
 executable gen-project
   import: all
