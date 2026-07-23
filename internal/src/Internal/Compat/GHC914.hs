@@ -2,7 +2,7 @@
 
 module Internal.Compat.GHC914 where
 
-import GHC (Located, ModIface, ModuleGraph, ModuleName, PkgQual)
+import GHC (Located, ModIface, ModuleGraph, ModuleName, PkgQual, ModBreaks)
 import GHC.Driver.Env (HscEnv (..))
 import qualified GHC.Driver.Session as GHC
 import GHC.Iface.Syntax (IfaceBindingX, IfaceMaybeRhs, IfaceTopBndrInfo)
@@ -33,10 +33,21 @@ edgeTarget = edgeTargetKey
 textualImports :: (a, PkgQual, Located ModuleName) -> (PkgQual, Located ModuleName)
 textualImports (_, pkg, name) = (pkg, name)
 
+#if defined(MODBREAKS)
+
+setExtraDecls :: Maybe ([IfaceBindingX IfaceMaybeRhs IfaceTopBndrInfo],Maybe ModBreaks) -> ModIface -> ModIface
+setExtraDecls new =
+  set_mi_simplified_core $ new <&> \ (mi_sc_extra_decls,mi_sc_modBreaks) ->
+    IfaceSimplifiedCore {mi_sc_foreign = emptyIfaceForeign, ..}
+
+#else
+
 setExtraDecls :: Maybe [IfaceBindingX IfaceMaybeRhs IfaceTopBndrInfo] -> ModIface -> ModIface
 setExtraDecls new =
   set_mi_simplified_core $ new <&> \ mi_sc_extra_decls ->
     IfaceSimplifiedCore {mi_sc_foreign = emptyIfaceForeign, ..}
+
+#endif
 
 impliedXFlags :: [(Extension, Bool, Extension)]
 impliedXFlags =

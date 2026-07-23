@@ -61,7 +61,7 @@ import GHC.Unit.Module.ModIface (mi_foreign)
 
 import GHC.Types.Avail (sortAvails)
 import GHC.Types.Name.Reader (globalRdrEnvElts, gresToAvailInfo)
-import GHC.Unit.Module.ModIface (mi_sc_extra_decls, mi_sc_foreign)
+import GHC.Unit.Module.ModIface (IfaceSimplifiedCore(..))
 
 #endif
 
@@ -124,11 +124,17 @@ loadCachedByteCode hsc_env ifaceFile iface details =
         ml_hie_file = error "loadCachedByteCode"
       }
 
-#if MIN_VERSION_GLASGOW_HASKELL(9,14,0,0)
+#if MIN_VERSION_GLASGOW_HASKELL(9,14,0,0) && defined(MODBREAKS)
 
     core_bindings =
       mi_simplified_core iface <&> \ sc ->
-        WholeCoreBindings {wcb_mod_location, wcb_bindings = mi_sc_extra_decls sc, wcb_foreign = mi_sc_foreign sc, wcb_module = mi_module iface, ..}
+        WholeCoreBindings {wcb_mod_location, wcb_bindings = mi_sc_extra_decls sc, wcb_foreign = mi_sc_foreign sc, wcb_module = mi_module iface, wcb_modBreaks = mi_sc_modBreaks sc,..}
+
+#elif MIN_VERSION_GLASGOW_HASKELL(9,14,0,0)
+
+    core_bindings =
+      mi_simplified_core iface <&> \ sc ->
+        WholeCoreBindings {wcb_mod_location, wcb_bindings = mi_sc_extra_decls sc, wcb_foreign = mi_sc_foreign sc, wcb_module = mi_module iface,..}
 
 #elif defined(MWB)
 
