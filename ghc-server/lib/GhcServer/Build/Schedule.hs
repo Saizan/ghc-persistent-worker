@@ -277,8 +277,7 @@ buildModuleCachedDeps allModules target =
     mkDep key info =
       CachedDep {
         name = JsonFs key.name,
-        package = JsonFs (unitId key.unit),
-        interfaces = info.hiPath :| []
+        package = JsonFs (unitId key.unit)
       }
 
 -- | Derive scheduler 'Resolutions' from a module map.
